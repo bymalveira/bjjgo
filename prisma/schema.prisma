@@ -1,0 +1,163 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../app/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model academia {
+  id     Int      @id(map: "pk_academia") @default(autoincrement())
+  userid String   @db.Uuid
+  nome   String   @db.VarChar(100)
+  cidade String?  @default("Não Informado") @db.VarChar(30)
+  estado String?  @default("Não Informado") @db.VarChar(30)
+  users  users    @relation(fields: [userid], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "fk_academia_user")
+  atleta atleta[]
+}
+
+model atleta {
+  id                           String      @id(map: "pk_atleta") @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userid                       String      @db.Uuid
+  academiaid                   Int?
+  apelido                      String?     @default("Sem Apelido") @db.VarChar(50)
+  faixa                        Faixa?
+  genero                       Genero
+  peso                         Float?
+  nascimento                   DateTime    @db.Date
+  academia                     academia?   @relation(fields: [academiaid], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "fk_atleta_academia")
+  users                        users       @relation(fields: [userid], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "fk_atleta_user")
+  inscricao                    inscricao[]
+  luta_luta_atletaaidToatleta  luta[]      @relation("luta_atletaaidToatleta")
+  luta_luta_atletabidToatleta  luta[]      @relation("luta_atletabidToatleta")
+  luta_luta_vencedoridToatleta luta[]      @relation("luta_vencedoridToatleta")
+}
+
+model categoria {
+  id        String      @id(map: "pk_categoria") @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  eventoid  String      @db.Uuid
+  nome      String      @db.VarChar(50)
+  genero    Genero
+  faixamin  Faixa
+  faixamax  Faixa
+  pesomin   Float?
+  pesomax   Float?
+  idademin  Int?
+  idademax  Int?
+  vagas     Int?
+  valor     Decimal?    @db.Decimal(10, 2)
+  evento    evento      @relation(fields: [eventoid], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "fk_categoria_evento")
+  inscricao inscricao[]
+  luta      luta[]
+}
+
+model evento {
+  id            String        @id(map: "pk_evento") @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizadorid String        @db.Uuid
+  nome          String        @db.VarChar(200)
+  descricao     String?       @default(" ")
+  cidade        String        @db.VarChar(30)
+  estado        String        @db.VarChar(30)
+  dataevento    DateTime      @db.Date
+  datalimite    DateTime      @db.Date
+  status        StatusEvento? @default(PUBLICADO)
+  banner        String?       @default("Banner")
+  categoria     categoria[]
+  users         users         @relation(fields: [organizadorid], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "fr_evento_user")
+  inscricao     inscricao[]
+}
+
+model inscricao {
+  id          Int              @id(map: "pk_inscricao") @default(autoincrement())
+  atletaid    String           @db.Uuid
+  eventoid    String           @db.Uuid
+  categoriaid String           @db.Uuid
+  status      StatusPagamento? @default(AGUARDANDO)
+  createat    DateTime?        @default(now()) @db.Timestamp(6)
+  atleta      atleta           @relation(fields: [atletaid], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "fk_inscricao_atleta")
+  categoria   categoria        @relation(fields: [categoriaid], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "fk_inscricao_categoria")
+  evento      evento           @relation(fields: [eventoid], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "fk_inscricao_evento")
+}
+
+model luta {
+  id                             Int        @id @default(autoincrement())
+  categoriaid                    String     @db.Uuid
+  atletaaid                      String?    @db.Uuid
+  atletabid                      String?    @db.Uuid
+  vencedorid                     String?    @db.Uuid
+  rodada                         Int
+  ordem                          Int
+  resultado                      Resultado?
+  pontuacaoa                     Int?
+  pontuacaob                     Int?
+  duracaoseg                     Int?
+  realizadaem                    DateTime?  @db.Timestamp(6)
+  atleta_luta_atletaaidToatleta  atleta?    @relation("luta_atletaaidToatleta", fields: [atletaaid], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  atleta_luta_atletabidToatleta  atleta?    @relation("luta_atletabidToatleta", fields: [atletabid], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  categoria                      categoria  @relation(fields: [categoriaid], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  atleta_luta_vencedoridToatleta atleta?    @relation("luta_vencedoridToatleta", fields: [vencedorid], references: [id], onDelete: NoAction, onUpdate: NoAction)
+}
+
+model users {
+  id       String     @id(map: "pk_user") @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  nome     String     @db.VarChar(150)
+  email    String     @unique @db.VarChar(150)
+  senha    String     @db.VarChar(255)
+  role     Role?      @default(ATLETA)
+  createat DateTime?  @default(now()) @db.Timestamp(6)
+  academia academia[]
+  atleta   atleta[]
+  evento   evento[]
+}
+
+enum Faixa {
+  BRANCA
+  CINZA
+  AMARELA
+  LARANJA
+  VERDE
+  AZUL
+  ROXA
+  MARROM
+  PRETA
+}
+
+enum Genero {
+  MASCULINO
+  FEMININO
+}
+
+enum Resultado {
+  PONTOS
+  FINALIZACAO
+  DESISTENCIA
+  WO
+}
+
+enum Role {
+  ATLETA
+  PROFESSOR
+  ORGANIZADOR
+}
+
+enum StatusEvento {
+  RASCUNHO
+  PUBLICADO
+  ENCERRADO
+  FINALIZADO
+}
+
+enum StatusInscricao {
+  PENDENTE
+  CONFIRMADA
+  CANCELADA
+  RECUSADA
+}
+
+enum StatusPagamento {
+  AGUARDANDO
+  APROVADO
+  RECUSADO
+  ESTORNADO
+}
